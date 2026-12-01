@@ -56,23 +56,24 @@ library(forcats)
 ##Import Edatopic Predictions generated in SIBEC_tables_predicted script
 
 ```{r}
-all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds")
-bayesian_grid <- readRDS("./models/species_grids_bayesian.rds")
+all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models.rds")
+bayesian_grid <- readRDS("./models/species_grids_bayesian_v2.rds")
 all_species_grids$bayes <- bayesian_grid
+#all_species_grids$bayes <- bayesian_grids$bayes
 library(dplyr)
 library(purrr)
 library(ggplot2)
 
 # Models to compare
-model_names <- c(
-  "rf",
-  "xgb",
-  "svm",
-  "gam",
-  "stack",
-  "meta",
-  "bayes"
-)
+# model_names <- c(
+#   "rf",
+#   "xgb",
+#   "svm",
+#   "gam",
+#   "stack",
+#   "meta",
+#   "bayes"
+# )
 
 model_names <- names(all_species_grids)
 
@@ -149,7 +150,7 @@ tree_dat <- plot_dat %>%
   filter(    TreeSpp == tree.choose,
     grepl(bgc.choose, BGC)  )
 bgc_order <- tree_dat %>%
-  filter(Model == "META") %>%  arrange(SI50) %>%  pull(BGC)
+  filter(Model == "STACK") %>%  arrange(SI50) %>%  pull(BGC)
 tree_dat <- tree_dat %>%
   mutate(BGC = factor(BGC,levels = bgc_order)) %>%
   arrange(Model, BGC)
@@ -256,7 +257,7 @@ Compare multiple models for species in a single BGC
 See impact of models and maybe help decide on best model choice and model issues.
 
 ```{r}
-bgc.choose <- "CDFmm"
+bgc.choose <- "SBSdk"
 
 bgc_dat <- plot_dat %>%
   filter(BGC == bgc.choose)
@@ -311,18 +312,19 @@ ggplot(
     panel.grid.minor = element_blank()
   )
 ```
+
 #Single model output for multiple species across multiple BGC organized by chosen species SI50
 Could compare this result against actual species occurrence in BGCs.
 Expect that the dominant shade intolerant species should be fairly close in dominant SI and those with significantly lower SI will not appear in natural stands.
 
 Could then check a change is relationship between species between 1961-1990 and current time period to support species additions now and then future trajectories to see either critical fails or increasing spread of SI
 ```{r}
-model.choose <- c("BAYES","RF")
+model.choose <- c("BAYES","RF","GAM","STACK")
 # bgc.choose <- "^CWH|^ICH|^SBS"
 # test.spp <- c("Fd", "Ss", "Ba", "Hw", "Cw", "Hw", "At")
 # tree.orderby = "Fd"
 bgc.choose <- "^SBS"#|^ICH|^SBS|^BG|^BWBS"
-test.spp <- c("Sx", "Bl", "Py", "Lw", "At", "Pl","Fd", "Pw")
+test.spp <- c("Sx", "Bl", "Py", "Lw", "At", "Pl","Fd", "Pw","Cw")
 tree.orderby = "Pl"
 model_dat <- plot_dat %>%
   filter(
@@ -338,9 +340,14 @@ bgc_order <- model_dat %>%
   pull(BGC) %>%
   unique()
 
+setDT(model_dat)
+setDT(bgc_climate)
+setorder(bgc_climate, DD5_an)
+temp <- bgc_climate[BGC %in% model_dat$BGC]
+
 model_dat <- model_dat %>%
   mutate(
-    BGC = factor(BGC, levels = bgc_order)
+    BGC = factor(BGC, levels = temp$BGC)
   ) %>%
   arrange(TreeSpp, BGC)
 
@@ -378,6 +385,51 @@ ggplot(
     ),
     panel.grid.minor = element_blank()
   )
+
+#########kiri################
+setDT(model_dat)
+temp <- model_dat[TreeSpp %in% c("Pl", "Lw", "Fd", "Py","Cw"),]
+
+ggplot(
+  temp,
+  aes(
+    x = BGC,
+    y = SI50,
+    colour = Model,
+    group = Model
+  )
+) +
+  geom_line(
+    linewidth = 0.7,
+    alpha = 0.8
+  ) +
+  geom_point(size = 1.8) +
+  labs(
+    x = "BGC",
+    y = "Predicted site index (SI50)",
+    title = paste(
+      model.choose,
+      "SI50 at rSMR 4 and SNR C organized by Pl SI50"
+    ),
+    colour = "Model"
+  ) +
+  facet_wrap(~TreeSpp)+
+  theme_bw() +
+  ylim(0,30) +
+  theme(
+    axis.text.x = element_text(
+      size = 6,
+      angle = 90,
+      vjust = 0.5,
+      hjust = 1
+    ),
+    panel.grid.minor = element_blank()
+  )
+```
+
+```{r}
+ggsave("Species_Comparison_v1.png", height = 8, width = 8)
+
 ```
 
 Organize single species by climate metric
@@ -385,7 +437,7 @@ Look for single metric relationship to SI50. Possibly find climate surface probl
 ```{r}
 tree.choose <- "Fd"
 bgc.choose <- "^IDF|^ICH|^SBS|^BG|^BWBS"
-climate.choose <- "DD5_an"
+climate.choose <- "CMD.adj"
 
 tree_dat <- plot_dat %>%
   filter(
