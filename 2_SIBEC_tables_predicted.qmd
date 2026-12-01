@@ -86,7 +86,7 @@ This script can be run a single time for any version of the models and then comm
 ## Predict with Bayesian model
 
 ```{r}
-source("../SIBayes/site_index_piecewise.R")
+source("./BayesianModel/site_index_piecewise.R")
 run_dir <- "../SIBayes/si_fits_piecewise/run_3e2816037ba5/"
 
 fit_bayes <- list(
