@@ -97,7 +97,7 @@ fit_piecewise <- list(
 
 setDT(edatopic.sites)
 
-val_dat <- edatopic.sites[rSMR %in% 3:5 & rSNR %in% c("B","C","D","E"),.(id, BGC, rSMR, rSNR, DD5_an, CMD_an, VPD_sm)]
+val_dat <- edatopic.sites[rSMR %in% 3:6 & rSNR %in% c("B","C","D","E"),.(id, BGC, rSMR, rSNR, DD5_an, CMD_an, VPD_sm)]
 val_dat[,id := NULL]
 val_dat <- unique(val_dat)
 setnames(val_dat, c("BGC", "moisture", "nutrient", "DD5", "CMD", "VPD"))
