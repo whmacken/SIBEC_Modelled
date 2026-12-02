@@ -79,7 +79,7 @@ sibec.anal <- readRDS("./data/SIBEC_Analysis_data_2026.rds") %>%
     CMD.adj = as.numeric(CMD.adj)) |> 
   mutate(TreeSpp = ifelse(TreeSpp == " Ba", "Bac", TreeSpp))
 
-xx <- sibec.anal |> filter(BGC == "MSdc1")
+xx <- sibec.anal |> filter( TreeSpp == "Sx", purpose == "sibec")
 ###For random forests probably need some bounding data otherwise no extrapolation into sites outside the training data
 ###Ensemble models may be better for extrapolation but challenges in getting to prediction 
 
@@ -142,7 +142,7 @@ SI_plot <- ggplot(SI_spp_subset, aes(x=eda1, y=SI50, fill=rSNR)) +
 ```{r flag and remove outliers}
 sibec.lm <- sibec.tst 
 #aspect.class = as.factor(aspect.class))
-predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD")
+predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD", "rSMR", "SNR")
     #,,", "heat", , , "aSMR""SNR","CMI_an","bFFP","CMD_an","Eref_an",,"rSMR"
 sibec.lm <- sibec.lm %>% select(PlotNumber, BGC, TreeSpp, purpose, SI50, predictors) 
 #filter species with less than 50 observations
@@ -158,12 +158,13 @@ sibec.anal2 <- sibec.lm %>%
 n_training <- sibec.anal2 %>% filter(SI50>=0) %>%  group_by(TreeSpp, purpose) %>% summarise(count = n()) %>% arrange(desc(count))
 n_data <- n_training |> filter(purpose == "data")
 
-sibec.anal2 <- sibec.anal2 |>  filter(
-  complete.cases(
-    CMD.adj, DD5_an,  DD18_an, VPD_sm,TD,#, heat,  aSMR,Eref_an, bFFP, rSMR,  SNR,CMI_an,
-     solar,PAS_an, SI50
-  )) |> 
-   filter(TreeSpp %in% n_data$TreeSpp[n_data$count > 20])# |> 
+sibec.anal2 <- sibec.anal2 |>
+  filter(
+    if_all(all_of(c(predictors, "SI50")), ~ !is.na(.x))
+  ) |>
+  filter(
+    TreeSpp %in% n_data$TreeSpp[n_data$count > 20]
+  )# |> 
  # filter(TreeSpp != "Sx")
      
 # |> rename(species = TreeSpp)
@@ -188,7 +189,7 @@ final_models <- list(
 species_list <- unique(sibec.anal2$TreeSpp)
 
 #species_list = "Fd"
-# species = "Ss"
+#species = "Ss"
 for(species in species_list){
 
   cat(species, "\n")
@@ -222,14 +223,17 @@ set.seed(124)
       response = "SI50"
     ),
     data = train_tbl
-  ) 
+  ) |>
+  step_zv(all_predictors())
+    
 svm_recipe <- recipe(
   reformulate(
     predictors,
     response = "SI50"
   ),
   data = train_tbl
-) %>%
+) |>
+  step_zv(all_predictors()) |>
   step_normalize(all_numeric_predictors())
     
       rf_wf <- workflow() %>%
@@ -327,34 +331,37 @@ svm_oof <- collect_predictions(svm_res) %>%
     row_lookup,
     by = ".row"
   )
-
-###build the gam
-gam_formula <- SI50 ~
-  s(CMD.adj, k = 8) +
-  s(DD5_an, k = 8) +
-  s(VPD_sm, k = 8) +
-  s(PAS_an, k = 8) +
-  s(solar, k = 8)+
-  s(DD18_an, k = 8)+
-  s(TD, k = 8)+
-  #s(heat, k = 8) +
-  #s(aSMR, k = 5)+
-  ti(
-  TD,
-  DD5_an,
-    k = c(5, 5))
-  #) +
-  # ti(
-  #   heat,
-  #   DD5_an,
-  #   k = c(5, 5)
-  # ) +
-  # te(
-  #   rSMR,
-  #   SNR,
-  #   bs = c("cr", "cr"),
-  #   k = c(5, 3)
-  #)
+# | Cold floor             | Independent species priors in metres; not pooled                                     |
+# | DD5 × SMR              | SMR shifts the DD5 value where the plateau begins                                    |
+# | CMD × SMR              | SMR shifts the CMD giving a 50% drought multiplier                                   |
+# | Nutrient × moisture    | No explicit interaction; their baseline multipliers are separable                    |
+# | VPD × other predictors | No explicit interaction term                                                         |
+# | BGC / plot             | No BGC or plot-level random effects  
+# ###build the gam
+source("./_functions/build_gam_formula.R")
+  
+# gam_formula <- SI50 ~
+#   s(CMD.adj, k = 8) +
+#   s(DD5_an, k = 8) +
+#   s(VPD_sm, k = 8) +
+#   s(PAS_an, k = 8) +
+#   s(solar, k = 8) +
+#   s(DD18_an, k = 8) +
+#   s(TD, k = 8) +
+#   rSMR +
+#   SNR +
+#   ti(
+#     TD,
+#     DD5_an,
+#     k = c(5, 5)
+#   ) +
+#   ti(
+#     CMD.adj,
+#     DD5_an,
+#     k = c(5, 5)
+#   ) +
+#   rSMR:DD5_an +
+#   rSMR:SNR
 
 gam_oof <- purrr::map_dfr(
   seq_len(nrow(cv_folds)),
@@ -364,7 +371,8 @@ gam_oof <- purrr::map_dfr(
 
     analysis_dat <- rsample::analysis(split_i)
     assess_dat   <- rsample::assessment(split_i)
-
+    
+    gam_formula <- build_gam_formula(analysis_dat)
     gam_fold <- mgcv::gam(
  formula = gam_formula,
       data = analysis_dat,
@@ -411,6 +419,7 @@ svm_fit <- fit(
   train_tbl
 )
 ##GAM fit
+gam_formula <- build_gam_formula(train_tbl)
     gam_fit <- mgcv::gam(
 formula = gam_formula,
     data = train_tbl,
@@ -699,7 +708,7 @@ gam_full_oof <- purrr::map_dfr(
 
     analysis_dat <- rsample::analysis(split_i)
     assess_dat <- rsample::assessment(split_i)
-
+gam_formula <- build_gam_formula(analysis_dat)
     gam_fold <- mgcv::gam(
       formula = gam_formula,
       data = analysis_dat,
@@ -852,7 +861,7 @@ svm_final <- fit(
   svm_wf,
   data = spp_data
 )
-
+gam_formula <- build_gam_formula(spp_data)
 gam_final <- mgcv::gam(
   formula = gam_formula,
   data = spp_data,

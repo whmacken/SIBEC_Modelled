@@ -56,7 +56,7 @@ library(forcats)
 ##Import Edatopic Predictions generated in SIBEC_tables_predicted script
 
 ```{r}
-all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models.rds")
+all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds")
 bayesian_grid <- readRDS("./models/species_grids_bayesian_v2.rds")
 all_species_grids$bayes <- bayesian_grid
 #all_species_grids$bayes <- bayesian_grids$bayes
@@ -142,20 +142,28 @@ bgc_climate <- sibec.anal %>%
 Plot examples of SI for species by BGC for all models
 
 ```{r}
-tree.choose = "Fd" ; bgc.choose = "^IDF"#|^ICH|^IDF|^CWH"
-model.emphasize <- c("BAYES", "STACK")
+
+tree.choose = "Fd" ; bgc.choose = "^ICH"#|^ICH|^IDF|^CWH"
+model.emphasize <- c("BAYES", "META", "STACK")
+model_cols <- c(
+  META = "black",
+  BAYES = "orange",
+  GAM   = "red",
+  STACK = "blue",
+  RF    = "green",
+  XGB   = "hotpink",
+  SVM   = "brown"
+)
 
 #"^CWH|^IDF" #"CWH" ## "^SBS|^ICH|^IDF" # "^ESSF|^MH|^BAFA"^IDF|^ICH|^SBS|
 tree_dat <- plot_dat %>%
   filter(    TreeSpp == tree.choose,
     grepl(bgc.choose, BGC)  )
 bgc_order <- tree_dat %>%
-  filter(Model == "STACK") %>%  arrange(SI50) %>%  pull(BGC)
+  filter(Model == "META") %>%  arrange(SI50) %>%  pull(BGC)
 tree_dat <- tree_dat %>%
   mutate(BGC = factor(BGC,levels = bgc_order)) %>%
   arrange(Model, BGC)
-
-
 
 ggplot(
   tree_dat,
@@ -168,19 +176,19 @@ ggplot(
 ) +
   geom_line(
     aes(
-      linewidth = Model == model.emphasize,
-      alpha = Model == model.emphasize
+      linewidth = Model %in% model.emphasize,
+      alpha = Model %in% model.emphasize
     )
   ) +
   geom_point(
     aes(
-      size = Model == model.emphasize,
-      alpha = Model == model.emphasize
+      size = Model %in% model.emphasize,
+      alpha = Model %in% model.emphasize
     )
   ) +
   scale_linewidth_manual(
     values = c(
-      `FALSE` = 0.6,
+      `FALSE` = 1.2,
       `TRUE` = 1.4
     ),
     guide = "none"
@@ -194,11 +202,12 @@ ggplot(
   ) +
   scale_alpha_manual(
     values = c(
-      `FALSE` = 0.45,
+      `FALSE` = 0.55,
       `TRUE` = 1
     ),
     guide = "none"
   ) +
+  scale_colour_manual(values = model_cols)+
   scale_y_continuous(
     breaks = scales::breaks_width(2),
     minor_breaks = scales::breaks_width(1)
@@ -263,7 +272,7 @@ bgc_dat <- plot_dat %>%
   filter(BGC == bgc.choose)
 # Order species by META-predicted SI50
 spp_order <- bgc_dat %>%
-  filter(Model == "RF") %>%
+  filter(Model == "META") %>%
   arrange(SI50) %>%
   pull(TreeSpp)
 
@@ -293,6 +302,7 @@ ggplot(
   geom_point(
     size = 1.8
   ) +
+    scale_colour_manual(values = model_cols)+
   labs(
     x = "Tree species",
     y = "Predicted site index (SI50)",
