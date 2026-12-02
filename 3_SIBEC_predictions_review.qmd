@@ -56,7 +56,7 @@ library(forcats)
 ##Import Edatopic Predictions generated in SIBEC_tables_predicted script
 
 ```{r}
-all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models.rds")
+all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds")
 bayesian_grid <- readRDS("./models/species_grids_bayesian_v2.rds")
 all_species_grids$bayes <- bayesian_grid
 #all_species_grids$bayes <- bayesian_grids$bayes
@@ -142,20 +142,27 @@ bgc_climate <- sibec.anal %>%
 Plot examples of SI for species by BGC for all models
 
 ```{r}
-tree.choose = "Fd" ; bgc.choose = "^CWH"#|^ICH|^IDF|^CWH"
-model.emphasize <- c("BAYES", "STACK")
+tree.choose = "Fd" ; bgc.choose = "^ICH"#|^ICH|^IDF|^CWH"
+model.emphasize <- c("BAYES", "META", "STACK")
+model_cols <- c(
+  META = "black",
+  BAYES = "orange",
+  GAM   = "red",
+  STACK = "blue",
+  RF    = "green",
+  XGB   = "hotpink",
+  SVM   = "brown"
+)
 
 #"^CWH|^IDF" #"CWH" ## "^SBS|^ICH|^IDF" # "^ESSF|^MH|^BAFA"^IDF|^ICH|^SBS|
 tree_dat <- plot_dat %>%
   filter(    TreeSpp == tree.choose,
     grepl(bgc.choose, BGC)  )
 bgc_order <- tree_dat %>%
-  filter(Model == "STACK") %>%  arrange(SI50) %>%  pull(BGC)
+  filter(Model == "META") %>%  arrange(SI50) %>%  pull(BGC)
 tree_dat <- tree_dat %>%
   mutate(BGC = factor(BGC,levels = bgc_order)) %>%
   arrange(Model, BGC)
-
-
 
 ggplot(
   tree_dat,
@@ -168,19 +175,19 @@ ggplot(
 ) +
   geom_line(
     aes(
-      linewidth = Model == model.emphasize,
-      alpha = Model == model.emphasize
+      linewidth = Model %in% model.emphasize,
+      alpha = Model %in% model.emphasize
     )
   ) +
   geom_point(
     aes(
-      size = Model == model.emphasize,
-      alpha = Model == model.emphasize
+      size = Model %in% model.emphasize,
+      alpha = Model %in% model.emphasize
     )
   ) +
   scale_linewidth_manual(
     values = c(
-      `FALSE` = 0.6,
+      `FALSE` = 1.2,
       `TRUE` = 1.4
     ),
     guide = "none"
@@ -194,11 +201,12 @@ ggplot(
   ) +
   scale_alpha_manual(
     values = c(
-      `FALSE` = 0.45,
+      `FALSE` = 0.55,
       `TRUE` = 1
     ),
     guide = "none"
   ) +
+  scale_colour_manual(values = model_cols)+
   scale_y_continuous(
     breaks = scales::breaks_width(2),
     minor_breaks = scales::breaks_width(1)
@@ -257,14 +265,13 @@ Compare multiple models for species in a single BGC
 See impact of models and maybe help decide on best model choice and model issues.
 
 ```{r}
-bgc.choose <- "SBSdk"
+bgc.choose <- "IDFxm"
 
 bgc_dat <- plot_dat %>%
   filter(BGC == bgc.choose)
-
 # Order species by META-predicted SI50
 spp_order <- bgc_dat %>%
-  filter(Model == "RF") %>%
+  filter(Model == "META") %>%
   arrange(SI50) %>%
   pull(TreeSpp)
 
@@ -275,7 +282,8 @@ bgc_dat <- bgc_dat %>%
       levels = unique(spp_order)
     )
   ) %>%
-  arrange(Model, TreeSpp)
+  arrange(Model, TreeSpp) %>%
+  drop_na()
 
 ggplot(
   bgc_dat,
@@ -293,6 +301,7 @@ ggplot(
   geom_point(
     size = 1.8
   ) +
+    scale_colour_manual(values = model_cols)+
   labs(
     x = "Tree species",
     y = "Predicted site index (SI50)",
@@ -432,12 +441,53 @@ ggsave("Species_Comparison_v1.png", height = 8, width = 8)
 
 ```
 
-Organize single species by climate metric
-Look for single metric relationship to SI50. Possibly find climate surface problems
+
+Plot annual timeseries of pred SI based on annual climate data
+
 ```{r}
-tree.choose <- "Fd"
+##setup
+sibec.anal <- readRDS("../SIBEC_Modelled/data/SIBEC_Analysis_data_2026.rds") |> as.data.table()
+sites_choose <- sibec.anal[SI50 > 0.5 & rSMR == 4 & rSNR == "C",.(id, BGC, Latitude, Longitude, Elevation, TreeSpp, SI50)]
+
+source("BayesianModel/site_index_piecewise_v2.R")
+run_dir <- "si_fits_piecewise_v2/run_e01c21ac90e/"
+
+fit_piecewise <- list(
+  fit      = readRDS(file.path(run_dir, "fit.rds")),
+  prepared = readRDS(file.path(run_dir, "prepared.rds"))
+)
+
+```
+
+```{r}
+bgc.choose <- "CWHvm1"
+spp.choose <- c("Fd","Pl", "Py")
+
+temp <- sites_choose[BGC == bgc.choose, .SD[sample(.N, 1)]][,.(id, lon = Longitude, lat = Latitude, elev = Elevation)]
+if(nrow(temp) == 0) stop("No samples available for that bgc")
+
+clim_ann <- downscale(temp, gcms = "MPI-ESM1-2-HR", ssps = "ssp245", 
+                      run_nm = "r1i1p1f1", gcm_ssp_years = 2015:2100, 
+                      vars = c("CMD_an", "DD5_an", "VPD_an"), db_option = "local")
+clim_ann <- na.omit(clim_ann)
+setnames(clim_ann, old = c("CMD_an", "DD5_an", "VPD_an"), new = c("CMD", "DD5", "VPD"))
+clim_ann[,`:=`(moisture = 4, nutrient = "C")]
+
+preds_bayes <- predict_si_validation_piecewise_v2(fit_piecewise, clim_ann)
+
+preds_plot <- preds_bayes[species %in% spp.choose, .(PERIOD, species, SI_median)]
+preds_plot[, PERIOD := as.integer(PERIOD)]
+
+ggplot(preds_plot, aes(x = PERIOD, y = SI_median, col = species, group = species)) +
+  geom_line() +
+  geom_point()
+
+```
+
+```{r}
+#Organize single
 bgc.choose <- "^IDF|^ICH|^SBS|^BG|^BWBS"
-climate.choose <- "CMD.adj"
+climate.choose <- "DD5_an"
 
 tree_dat <- plot_dat %>%
   filter(

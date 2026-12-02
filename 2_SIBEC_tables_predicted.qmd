@@ -63,7 +63,7 @@ Read in SIBEC data from a .csv table export of a _Trees table from the VTrees da
 # predictors <- c("DD5_an", "SNR", "CMD.adj", "PAS_an", "CMI_an", "bFFP", "DD18_an", 
 #                 "Eref_an","VPD_sm", "CMD_an", "heat", "solar","TD", "aSMR")#,,","rSMR",
 
-predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD")
+predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD", "rSMR", "SNR")
     #,,", "heat", , , "aSMR""SNR","CMI_an","bFFP","CMD_an","Eref_an",,"rSMR"
 edatopic.sites <- readRDS( "./data/Predict_Edatopic_SI50_data_2026.rds") %>%## cleaned and attributed SIBEC data
 
@@ -102,7 +102,7 @@ fit_piecewise <- list(
 
 setDT(edatopic.sites)
 
-val_dat <- edatopic.sites[rSMR %in% 3:5 & rSNR %in% c("B","C","D","E"),.(id, BGC, rSMR, rSNR, DD5_an, CMD_an, VPD_sm)]
+val_dat <- edatopic.sites[rSMR %in% 3:6 & rSNR %in% c("B","C","D","E"),.(id, BGC, rSMR, rSNR, DD5_an, CMD_an, VPD_sm)]
 val_dat[,id := NULL]
 val_dat <- unique(val_dat)
 setnames(val_dat, c("BGC", "moisture", "nutrient", "DD5", "CMD", "VPD"))
@@ -200,7 +200,7 @@ edatopic.sites2 <- edatopic.sites #|> filter(Zone %in% coast.bgc)
 tic()
 all_species_grids <- list()
 
-for(model_family in model_families[-c(1:3)]){
+for(model_family in model_families){#[-c(1:3)]
 
   cat(model_family, "\n")
 
@@ -361,164 +361,164 @@ saveRDS(
 
 
 ```{r}
-all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds"
-)
-
-meta <- all_species_grids$meta
-
-library(dplyr)
-library(purrr)
-library(ggplot2)
-library(tidytext)
-
-plot_dat <- imap_dfr(
-  meta,
-  function(spp_list, species) {
-
-    imap_dfr(
-      spp_list,
-      function(bgc_tbl, bgc) {
-
-        bgc_tbl %>%
-          filter(rSMR == 4) %>%
-          transmute(
-            TreeSpp = species,
-            BGC = bgc,
-            SI50 = as.numeric(`3`)
-          )
-      }
-    )
-  }
-)
-plot_dat <- plot_dat %>%
-  filter(is.finite(SI50)) %>%
-  mutate(
-    BGC_plot = reorder_within(
-      BGC,
-      SI50,
-      TreeSpp
-    )
-  )
-
-tree_dat <- plot_dat |> 
-  filter(TreeSpp == "Sx") |> 
-  filter(    grepl("^CWH|^BAFA", BGC))  
-  #filter(    grepl("^CWH|^MH|^CDF|^CMA", BGC))
-ggplot(
-  tree_dat,
-  aes(
-    x = SI50,
-    y = BGC_plot
-  )
-) +
-  geom_point(
-    size = 2.5,
-    colour = "#2C7FB8"
-  ) +
-  facet_wrap(
-    ~ TreeSpp,
-    scales = "free_y"
-  ) +
-  scale_y_reordered() +
-  labs(
-    x = "Predicted site index (SI50)",
-    y = "BGC",
-    title = "Site index at rSMR 4 and SNR 3"
-  ) +
-  theme_bw() +
-  theme(
-    axis.text.y = element_text(size = 5),
-    panel.grid.minor = element_blank()
-  )
+# all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds"
+# )
+# 
+# meta <- all_species_grids$meta
+# 
+# library(dplyr)
+# library(purrr)
+# library(ggplot2)
+# library(tidytext)
+# 
+# plot_dat <- imap_dfr(
+#   meta,
+#   function(spp_list, species) {
+# 
+#     imap_dfr(
+#       spp_list,
+#       function(bgc_tbl, bgc) {
+# 
+#         bgc_tbl %>%
+#           filter(rSMR == 4) %>%
+#           transmute(
+#             TreeSpp = species,
+#             BGC = bgc,
+#             SI50 = as.numeric(`3`)
+#           )
+#       }
+#     )
+#   }
+# )
+# plot_dat <- plot_dat %>%
+#   filter(is.finite(SI50)) %>%
+#   mutate(
+#     BGC_plot = reorder_within(
+#       BGC,
+#       SI50,
+#       TreeSpp
+#     )
+#   )
+# 
+# tree_dat <- plot_dat |> 
+#   filter(TreeSpp == "Sx") |> 
+#   filter(    grepl("^CWH|^BAFA", BGC))  
+#   #filter(    grepl("^CWH|^MH|^CDF|^CMA", BGC))
+# ggplot(
+#   tree_dat,
+#   aes(
+#     x = SI50,
+#     y = BGC_plot
+#   )
+# ) +
+#   geom_point(
+#     size = 2.5,
+#     colour = "#2C7FB8"
+#   ) +
+#   facet_wrap(
+#     ~ TreeSpp,
+#     scales = "free_y"
+#   ) +
+#   scale_y_reordered() +
+#   labs(
+#     x = "Predicted site index (SI50)",
+#     y = "BGC",
+#     title = "Site index at rSMR 4 and SNR 3"
+#   ) +
+#   theme_bw() +
+#   theme(
+#     axis.text.y = element_text(size = 5),
+#     panel.grid.minor = element_blank()
+#   )
 ```
 
 
 ```{r}
-compare_grids <- function(
-  species,
-  bgc,
-  grids = all_species_grids,
-  models = names(grids)
-){
-
-  model_grids <- lapply(
-    models,
-    function(m){
-
-      grids[[m]][[species]][[bgc]] |>
-        pivot_longer(
-          -rSMR,
-          names_to = "SNR",
-          values_to = "SI50"
-        ) |>
-        mutate(
-          Model = toupper(m)
-        )
-
-    }
-  )
-
-  bind_rows(model_grids) |>
-    pivot_wider(
-      names_from = Model,
-      values_from = SI50
-    )
-
-}
-
-compare_grid_plot <- function(
-  species,
-  bgc,
-  grids = all_species_grids,
-  models = names(grids)
-){
-
-  dat <- lapply(
-    models,
-    function(m){
-
-      grids[[m]][[species]][[bgc]] |>
-        pivot_longer(
-          -rSMR,
-          names_to = "SNR",
-          values_to = "SI50"
-        ) |>
-        mutate(
-          Model = toupper(m)
-        )
-
-    }
-  ) |>
-    bind_rows()
-
-  ggplot(
-    dat,
-    aes(
-      factor(SNR),
-      factor(rSMR, levels = 5:0),
-      fill = SI50
-    )
-  ) +
-    geom_tile() +
-    geom_text(
-      aes(
-        label = round(SI50, 1)
-      ),
-      size = 3
-    ) +
-    facet_wrap(
-      ~ Model,
-      ncol = 3
-    ) +
-    scale_fill_viridis_c() +
-    labs(
-      title = paste(species, bgc),
-      x = "SNR",
-      y = "rSMR"
-    ) +
-    theme_bw()
-
-}
+# compare_grids <- function(
+#   species,
+#   bgc,
+#   grids = all_species_grids,
+#   models = names(grids)
+# ){
+# 
+#   model_grids <- lapply(
+#     models,
+#     function(m){
+# 
+#       grids[[m]][[species]][[bgc]] |>
+#         pivot_longer(
+#           -rSMR,
+#           names_to = "SNR",
+#           values_to = "SI50"
+#         ) |>
+#         mutate(
+#           Model = toupper(m)
+#         )
+# 
+#     }
+#   )
+# 
+#   bind_rows(model_grids) |>
+#     pivot_wider(
+#       names_from = Model,
+#       values_from = SI50
+#     )
+# 
+# }
+# 
+# compare_grid_plot <- function(
+#   species,
+#   bgc,
+#   grids = all_species_grids,
+#   models = names(grids)
+# ){
+# 
+#   dat <- lapply(
+#     models,
+#     function(m){
+# 
+#       grids[[m]][[species]][[bgc]] |>
+#         pivot_longer(
+#           -rSMR,
+#           names_to = "SNR",
+#           values_to = "SI50"
+#         ) |>
+#         mutate(
+#           Model = toupper(m)
+#         )
+# 
+#     }
+#   ) |>
+#     bind_rows()
+# 
+#   ggplot(
+#     dat,
+#     aes(
+#       factor(SNR),
+#       factor(rSMR, levels = 5:0),
+#       fill = SI50
+#     )
+#   ) +
+#     geom_tile() +
+#     geom_text(
+#       aes(
+#         label = round(SI50, 1)
+#       ),
+#       size = 3
+#     ) +
+#     facet_wrap(
+#       ~ Model,
+#       ncol = 3
+#     ) +
+#     scale_fill_viridis_c() +
+#     labs(
+#       title = paste(species, bgc),
+#       x = "SNR",
+#       y = "rSMR"
+#     ) +
+#     theme_bw()
+# 
+# }
 
 # cmp <- compare_grids(
 #   species = "Hw",

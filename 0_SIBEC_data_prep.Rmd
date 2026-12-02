@@ -57,7 +57,7 @@ sibec.anal <- merge(sibec.tree, sibec.env, by = c("PlotNumber")) %>%  dplyr::ren
   select(PlotNumber, TreeSpp, Zone, BGC, SS_NoSpace = BECSiteUnit, rSMR, SNR, Latitude, Longitude, Elevation, SlopeGradient, Aspect, SI50, purpose) %>% drop_na()# |> 
   #mutate(TreeSpp = ifelse(Zone %in% c("CDF", "CWH", "MH"), paste0(TreeSpp, "c"), TreeSpp))
 
-
+xx <- sibec.anal |> filter(TreeSpp == "Fd", rSMR == "4",  purpose == "sibec") |> select(PlotNumber, BGC, TreeSpp, rSMR, SNR, SI50)
 
 
 bgc.grid.pts <- fread("D:/OneDrive - Government of BC/CommonTables/BGCv13_3_2km_gridpts.csv") %>%
