@@ -142,7 +142,7 @@ bgc_climate <- sibec.anal %>%
 Plot examples of SI for species by BGC for all models
 
 ```{r}
-tree.choose = "Sx" ; bgc.choose = "^IDF"#|^ICH|^IDF|^CWH"
+tree.choose = "Fd" ; bgc.choose = "^IDF"#|^ICH|^IDF|^CWH"
 model.emphasize <- c("BAYES", "STACK")
 
 #"^CWH|^IDF" #"CWH" ## "^SBS|^ICH|^IDF" # "^ESSF|^MH|^BAFA"^IDF|^ICH|^SBS|
@@ -323,7 +323,7 @@ model.choose <- c("BAYES","RF","GAM","STACK")
 # bgc.choose <- "^CWH|^ICH|^SBS"
 # test.spp <- c("Fd", "Ss", "Ba", "Hw", "Cw", "Hw", "At")
 # tree.orderby = "Fd"
-bgc.choose <- "^SBS"#|^ICH|^SBS|^BG|^BWBS"
+bgc.choose <- "^IDF"#|^ICH|^SBS|^BG|^BWBS"
 test.spp <- c("Sx", "Bl", "Py", "Lw", "At", "Pl","Fd", "Pw","Cw")
 tree.orderby = "Pl"
 model_dat <- plot_dat %>%
@@ -451,8 +451,8 @@ fit_piecewise <- list(
 ```
 
 ```{r}
-bgc.choose <- "CWHvm1"
-spp.choose <- c("Fd","Pl", "Py")
+bgc.choose <- "SBSmc2"
+spp.choose <- c("Fd","Pl", "Cw")
 
 temp <- sites_choose[BGC == bgc.choose, .SD[sample(.N, 1)]][,.(id, lon = Longitude, lat = Latitude, elev = Elevation)]
 if(nrow(temp) == 0) stop("No samples available for that bgc")
