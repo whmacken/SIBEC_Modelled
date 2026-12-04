@@ -23,13 +23,13 @@ sibec.tst <- sibec.tst %>%
   filter(TreeSpp %in% valid_species)
 
 final_dat <- as.data.table(sibec.tst)
-final_dat <- final_dat[,.(PlotNumber, BGC, SI50, TreeSpp, rSMR, SNR, DD5_an, CMD_an, VPD_sm, PAS_an, DD18_an, Eref_an)]
+final_dat <- final_dat[,.(PlotNumber, SlopeDeg, BGC, SI50, TreeSpp, rSMR, SNR, DD5_an, CMD_an, VPD_sm, PAS_an, DD18_an, Eref_an)]
 
 ##only keep 0.5 SI for BG units and only for 4C
 tmp <- final_dat[grepl("BG.*",BGC) & rSMR %in% c(4) & SNR %in% c("C"),]
 
 ##just use circumzonal data
-fit_dat <- final_dat[SI50 > 0.5 & rSMR %in% c(3,4,5,6) & SNR %in% c("B", "C", "D", "E"),]
+fit_dat <- final_dat[SI50 > 0.5 & rSMR %in% c(3,4) & SNR %in% c("B", "C"),]
 fit_dat <- rbind(fit_dat, tmp)
 
 # vars <- c("DD5_an", "VPD_sm", "CMD_an")
@@ -48,6 +48,7 @@ fit_dat <- rbind(fit_dat, tmp)
 ###piecewise with DD5:CMD interaction
 source("BayesianModel/site_index_piecewise_v2.R")
 p <- data.table::fread("BayesianModel/piecewise_priors.csv")
+fit_dat[,SlopeDeg := NULL]
 setnames(fit_dat, c("plotnum", "bgc", "site_index", "species", "moisture", "nutrient","DD5","CMD","VPD", "PAS", "DD18", "Eref"))
 
 ##make sure we have the same species in the data and in the priors
