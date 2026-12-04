@@ -69,6 +69,27 @@ for (temperature in c(500,1500,2500)) {
                               species=c('Fd','Lw'),DD5=temperature,VPD=.6,moisture=4,nutrient='C')
 }
 
+##save
+if(!dir.exists("Bayes_Models")) dir.create("Bayes_Models")
+prediction_bundle <- list(
+  draws = as.matrix(
+    fit_piecewise$fit$draws(
+      variables = .si_pwv2_prediction_vars,
+      format = "matrix"
+    )
+  ),
+  prepared = list(
+    model = fit_piecewise$prepared$model,
+    species = fit_piecewise$prepared$species
+  )
+)
+
+saveRDS(
+  prediction_bundle,
+  "./Bayes_Models/SI_Piecewise_v2.rds",
+  compress = "xz"
+)
+
 
 ###piecewise fit
 source("BayesianModel/fitting_functions.R")

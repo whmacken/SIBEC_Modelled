@@ -451,12 +451,7 @@ sibec.anal <- readRDS("../SIBEC_Modelled/data/SIBEC_Analysis_data_2026.rds") |> 
 sites_choose <- sibec.anal[SI50 > 0.5 & rSMR == 4 & rSNR == "C",.(id, BGC, Latitude, Longitude, Elevation, TreeSpp, SI50, solar)]
 
 source("BayesianModel/site_index_piecewise_v2.R")
-run_dir <- "si_fits_piecewise_v2/run_e01c21ac90e/"
-
-fit_piecewise <- list(
-  fit      = readRDS(file.path(run_dir, "fit.rds")),
-  prepared = readRDS(file.path(run_dir, "prepared.rds"))
-)
+bayes_fit <- readRDS("Bayes_Models/SI_Piecewise_v2.rds")
 
 ```
 
@@ -482,7 +477,7 @@ setnames(clim_ann, old = c("CMD_an", "DD5_an", "VPD_sm"), new = c("CMD", "DD5", 
 clim_ann[,`:=`(moisture = 4, nutrient = "C")]
 
 ##predict Bayesian
-preds_bayes <- predict_si_validation_piecewise_v2(fit_piecewise, clim_ann)
+preds_bayes <- predict_si_validation_piecewise_v2(bayes_fit, clim_ann)
 
 preds_plot <- preds_bayes[species %in% spp.choose, .(PERIOD, species, SI_median)]
 preds_plot[, PERIOD := as.integer(PERIOD)]
