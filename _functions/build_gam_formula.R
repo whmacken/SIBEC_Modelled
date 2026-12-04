@@ -4,11 +4,11 @@ build_gam_formula <- function(data) {
     "s(CMD.adj, k = 8)",
     "s(DD5_an, k = 8)",
     "s(VPD_sm, k = 8)",
-    "s(PAS_an, k = 8)",
-    "s(solar, k = 8)",
-    "s(DD18_an, k = 8)",
-    "s(TD, k = 8)",
-    "ti(TD, DD5_an, k = c(5, 5))",
+    #"s(PAS_an, k = 8)",
+    #"s(solar, k = 8)",
+    #"s(DD18_an, k = 8)",
+    #"s(TD, k = 8)",
+    #"ti(TD, DD5_an, k = c(5, 5))",
     "ti(CMD.adj, DD5_an, k = c(5, 5))"
   )
   n_rSMR <- dplyr::n_distinct(

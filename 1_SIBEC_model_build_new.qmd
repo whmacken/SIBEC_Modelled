@@ -143,6 +143,7 @@ SI_plot <- ggplot(SI_spp_subset, aes(x=eda1, y=SI50, fill=rSNR)) +
 sibec.lm <- sibec.tst 
 #aspect.class = as.factor(aspect.class))
 predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD", "rSMR", "SNR")
+predictors <- c("DD5_an", "CMD.adj","VPD_sm","TD", "rSMR", "SNR")#, "PAS_an",  "DD18_an", "solar")
     #,,", "heat", , , "aSMR""SNR","CMI_an","bFFP","CMD_an","Eref_an",,"rSMR"
 sibec.lm <- sibec.lm %>% select(PlotNumber, BGC, TreeSpp, purpose, SI50, predictors) 
 #filter species with less than 50 observations
@@ -910,7 +911,7 @@ dir.create(
 
 saveRDS(
   final_models,
-  "./models/final_species_models.rds"
+  "./models/final_species_models2.rds"
 )
 ```
 
