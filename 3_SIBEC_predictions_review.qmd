@@ -57,7 +57,7 @@ library(forcats)
 
 ```{r}
 all_species_grids <- readRDS( "./edatopic_preds/species_grids_all_models2.rds")
-bayesian_grid <- readRDS("./models/species_grids_bayesian_v2.rds")
+bayesian_grid <- readRDS("./models/species_grids_bayesian_v3.rds")
 all_species_grids$bayes <- bayesian_grid
 #all_species_grids$bayes <- bayesian_grids$bayes
 library(dplyr)
@@ -142,6 +142,7 @@ bgc_climate <- sibec.anal %>%
 Plot examples of SI for species by BGC for all models
 
 ```{r}
+
 tree.choose = "Fd" ; bgc.choose = "^ICH"#|^ICH|^IDF|^CWH"
 model.emphasize <- c("BAYES", "META", "STACK")
 model_cols <- c(
@@ -437,7 +438,7 @@ ggplot(
 ```
 
 ```{r}
-ggsave("Species_Comparison_v1.png", height = 8, width = 8)
+ggsave("Species_Comparison_SBS.png", height = 8, width = 8)
 
 ```
 
@@ -447,7 +448,7 @@ Plot annual timeseries of pred SI based on annual climate data
 ```{r}
 ##setup
 sibec.anal <- readRDS("../SIBEC_Modelled/data/SIBEC_Analysis_data_2026.rds") |> as.data.table()
-sites_choose <- sibec.anal[SI50 > 0.5 & rSMR == 4 & rSNR == "C",.(id, BGC, Latitude, Longitude, Elevation, TreeSpp, SI50)]
+sites_choose <- sibec.anal[SI50 > 0.5 & rSMR == 4 & rSNR == "C",.(id, BGC, Latitude, Longitude, Elevation, TreeSpp, SI50, solar)]
 
 source("BayesianModel/site_index_piecewise_v2.R")
 run_dir <- "si_fits_piecewise_v2/run_e01c21ac90e/"
@@ -459,20 +460,28 @@ fit_piecewise <- list(
 
 ```
 
-```{r}
-bgc.choose <- "CWHvm1"
-spp.choose <- c("Fd","Pl", "Py")
+Select sample location from sibec.anal in selected BGC, downscale annual climate data and predict bayesian SI
 
-temp <- sites_choose[BGC == bgc.choose, .SD[sample(.N, 1)]][,.(id, lon = Longitude, lat = Latitude, elev = Elevation)]
+```{r}
+bgc.choose <- "SBSmc2"
+spp.choose <- c("Fd","Pl", "Cw")
+predictors <- c("DD5_an", "CMD.adj", "PAS_an",  "DD18_an", "solar","VPD_sm","TD", "rSMR", "SNR")
+
+##choose site from sibec.anal
+temp <- sites_choose[BGC == bgc.choose, .SD[sample(.N, 1)]][,.(id, lon = Longitude, lat = Latitude, elev = Elevation, solar)]
 if(nrow(temp) == 0) stop("No samples available for that bgc")
 
 clim_ann <- downscale(temp, gcms = "MPI-ESM1-2-HR", ssps = "ssp245", 
                       run_nm = "r1i1p1f1", gcm_ssp_years = 2015:2100, 
-                      vars = c("CMD_an", "DD5_an", "VPD_an"), db_option = "local")
+                      vars = c("CMD_an", "DD5_an", "VPD_sm", "PAS_an", "DD18_an", "TD"), db_option = "local")
 clim_ann <- na.omit(clim_ann)
-setnames(clim_ann, old = c("CMD_an", "DD5_an", "VPD_an"), new = c("CMD", "DD5", "VPD"))
+clim_nb <- copy(clim_ann) ###for Will's models
+setnames(clim_nb, old = "CMD_an", new = "CMD.adj")
+clim_nb[,`:=`(solar = temp$solar, rSMR = 4, SNR = 3)]
+setnames(clim_ann, old = c("CMD_an", "DD5_an", "VPD_sm"), new = c("CMD", "DD5", "VPD")) ##for Bayes
 clim_ann[,`:=`(moisture = 4, nutrient = "C")]
 
+##predict Bayesian
 preds_bayes <- predict_si_validation_piecewise_v2(fit_piecewise, clim_ann)
 
 preds_plot <- preds_bayes[species %in% spp.choose, .(PERIOD, species, SI_median)]
@@ -481,6 +490,88 @@ preds_plot[, PERIOD := as.integer(PERIOD)]
 ggplot(preds_plot, aes(x = PERIOD, y = SI_median, col = species, group = species)) +
   geom_line() +
   geom_point()
+
+```
+
+Predict annual SI from Will's models
+
+```{r}
+all.models <- readRDS("./models/final_species_models.rds")
+model_families <- names(all.models)
+##predict all others
+res_ls <- list()
+for(model_family in model_families[-6]){#[-c(1:3)]
+
+  cat(model_family, "\n")
+
+  select.model <- all.models[[model_family]]
+  spp.list <- names(select.model)
+  for(species in spp.list){
+    cat("  ", species, "\n")
+    model <- select.model[[species]]
+    preds <- switch(
+      model_family,
+      gam = predict(
+        model,
+        newdata = clim_nb,
+        type = "response"
+      ),
+
+      rf = predict(
+        model,
+        new_data = clim_nb
+      ) |>
+        pull(.pred),
+      
+      xgb = predict(
+        model,
+        new_data = clim_nb
+      ) |>
+        pull(.pred),
+
+      svm = predict(
+        model,
+        new_data = clim_nb
+      ) |>
+        pull(.pred),
+      stack = predict(
+        model,
+        new_data = clim_nb
+      ) |>
+        pull(.pred)
+    )
+    res <- data.table(PERIOD = clim_nb$PERIOD, model = model_family, species = species, SIPred = preds)
+    res_ls[[paste0(model_family, "-", species)]] <- res
+  }
+}
+
+res_nb <- rbindlist(res_ls)
+res_b <- preds_bayes[,.(PERIOD, model = "bayes", species, SIPred = SI_median)]
+res_all <- rbind(res_nb, res_b)
+
+```
+
+Plot
+
+```{r}
+spp.choose <- c("Pl")
+models.emphasize <- c("BAYES", "XGB")
+dat_spp <- res_all[species %in% spp.choose,]
+dat_spp[,PERIOD := as.integer(PERIOD)]
+dat_spp[,model := toupper(model)]
+
+dat_spp <- dat_spp[model %in% models.emphasize,]
+
+ggplot(dat_spp, aes(x = PERIOD, y = SIPred, col = model, group = model)) +
+  geom_line(aes(linewidth = model %in% models.emphasize)) +
+  geom_point() +
+  scale_linewidth_manual(
+    values = c("FALSE" = 0.5, "TRUE" = 1.5),
+    guide = "none"
+  ) +
+  scale_colour_manual(values = model_cols) +
+  facet_wrap(~species)
+  
 
 ```
 

@@ -173,7 +173,7 @@ make_bayes_grids <- function(predictions) {
 }
 
 bayesian_grids <- make_bayes_grids(preds_bayes)
-saveRDS(bayesian_grids$bayes, "models/species_grids_bayesian_v2.rds")
+saveRDS(bayesian_grids$bayes, "models/species_grids_bayesian_v3.rds")
 
 
 ```
